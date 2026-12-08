@@ -215,7 +215,7 @@ class DataStore:
                 raw_dm = json.loads(dm_path.read_text(encoding="utf-8"))
                 if isinstance(raw_dm, dict):
                     self.domain_map = raw_dm.get("questions", {})
-                    self.domain_fallback = raw_dm.get("domains", {})
+                    self.domain_fallback = raw_dm.get("labels", raw_dm.get("domains", {}))
 
             # Paper snapshot metadata (usable_events, key_events per question)
             qjson_path = sibling / "questions.json"
