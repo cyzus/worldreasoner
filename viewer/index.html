@@ -186,7 +186,7 @@
   .kpi-val { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--ink); }
   .stats-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 32px; margin-bottom: 32px; }
   @media (max-width: 900px) { .stats-cols { grid-template-columns: 1fr; } }
-  .dist-row { display: grid; grid-template-columns: 120px 1fr 74px; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+  .dist-row { display: grid; grid-template-columns: 175px 1fr 78px; gap: 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; }
   .dist-name { font-family: var(--mono); font-size: 11.5px; }
   .dist-bar-bg { height: 7px; background: #efefef; width: 100%; }
   .dist-bar-fg { height: 100%; background: var(--ink); }
@@ -757,31 +757,37 @@ function renderStats() {
     }).join("");
   };
 
+  const hasKer = (s.by_condition || []).some((r) => r.ker != null || r.srcp != null);
   const condRows = (s.by_condition || []).map((r) => `<tr>
     <td><strong>${esc(r.condition)}</strong></td>
     <td class="num">${r.n.toLocaleString()}</td>
     <td class="num">${r.accuracy != null ? (r.accuracy * 100).toFixed(1) + "%" : "—"}</td>
-    <td class="num">${r.brier != null ? r.brier.toFixed(4) : "—"}</td>
-    <td class="num">${r.log_score != null ? r.log_score.toFixed(4) : "—"}</td>
+    <td class="num">${r.brier != null ? r.brier.toFixed(3) : "—"}</td>
+    <td class="num">${r.log_score != null ? r.log_score.toFixed(3) : "—"}</td>
+    ${hasKer ? `<td class="num">${r.ker != null ? (r.ker * 100).toFixed(1) + "%" : "—"}</td>` : ""}
+    ${hasKer ? `<td class="num">${r.srcp != null && r.srcp > 0 ? (r.srcp * 100).toFixed(1) + "%" : "—"}</td>` : ""}
   </tr>`).join("");
 
   const expPct = k.questions ? ((k.with_explanation / k.questions) * 100).toFixed(1) : "0.0";
+  const kpiCards = [
+    ["Questions", k.questions],
+    ["Eval Subset", k.eval_subset],
+    ["Articles", k.articles],
+    ["Extracted Events", k.events],
+    k.eligible_events != null ? ["Eligible Events", k.eligible_events] : ["Causal Edges", k.edges || 0],
+    k.key_events != null ? ["Key Events", k.key_events] : ["Forecasts", k.forecasts],
+  ];
   document.getElementById("statsView").innerHTML = `
     <h2 class="stats-title">Benchmark Statistics</h2>
     <div class="stats-sub">ACTIVE SNAPSHOT: ${esc(s.label)} · EXPLANATIONS: ${k.with_explanation}/${k.questions} (${expPct}%)</div>
 
     <div class="kpi-grid">
-      <div class="kpi-card"><div class="kpi-label">Questions</div><div class="kpi-val">${k.questions.toLocaleString()}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Eval Subset</div><div class="kpi-val">${k.eval_subset.toLocaleString()}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Events</div><div class="kpi-val">${k.events.toLocaleString()}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Causal Edges</div><div class="kpi-val">${k.edges.toLocaleString()}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Articles</div><div class="kpi-val">${k.articles.toLocaleString()}</div></div>
-      <div class="kpi-card"><div class="kpi-label">Forecasts</div><div class="kpi-val">${k.forecasts.toLocaleString()}</div></div>
+      ${kpiCards.map(([lbl, val]) => `<div class="kpi-card"><div class="kpi-label">${esc(lbl)}</div><div class="kpi-val">${Number(val).toLocaleString()}</div></div>`).join("")}
     </div>
 
     <div class="stats-cols">
       <section>
-        <div class="section-head"><h2>Distribution by Domain</h2><span class="sub">${s.by_domain.length} domains</span></div>
+        <div class="section-head"><h2>Distribution by Paper Domain</h2><span class="sub">${s.by_domain.length} domains</span></div>
         ${renderDist(s.by_domain, k.questions)}
       </section>
       <section>
@@ -794,11 +800,14 @@ function renderStats() {
 
     <section>
       <div class="section-head">
-        <h2>Aggregate Forecast Scores by Condition</h2>
-        <span class="sub">Raw DB snapshot averages across all stored forecasts (lower Brier / higher Acc &amp; Log is better)</span>
+        <h2>Benchmark Results by Experimental Condition</h2>
+        <span class="sub">${esc(s.cond_source || "Snapshot averages")} · ${k.forecasts.toLocaleString()} evaluated forecasts</span>
       </div>
       <table>
-        <thead><tr><th>Condition</th><th class="num">Forecasts</th><th class="num">Accuracy</th><th class="num">Mean Brier</th><th class="num">Mean Log Score</th></tr></thead>
+        <thead><tr>
+          <th>Condition</th><th class="num">N</th><th class="num">Accuracy</th><th class="num">Brier ↓</th><th class="num">Log ↑</th>
+          ${hasKer ? '<th class="num">KER ↑</th><th class="num">SrcP ↑</th>' : ""}
+        </tr></thead>
         <tbody>${condRows}</tbody>
       </table>
     </section>
